@@ -8,7 +8,7 @@
 
 Login Guard records failed logins per account and shows the live state of Nextcloud's brute-force protection. Admins – and groups you delegate access to, e.g. a helpdesk – can unblock accounts or IP addresses with one click.
 
-![Accounts](screenshots/accounts.png)
+![Statistics](screenshots/statistik.png)
 
 ## Features
 
@@ -19,10 +19,6 @@ Login Guard records failed logins per account and shows the live state of Nextcl
 - Statistics, IP check and an audit log of all actions
 - Delegation to groups in *Administration settings → Security*
 - English and German translations
-
-| Details | Statistics |
-|---|---|
-| ![Details](screenshots/details.png) | ![Statistics](screenshots/statistics.png) |
 
 ## Requirements
 
