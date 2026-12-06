@@ -10,8 +10,9 @@
 name: Build and publish app release
 
 on:
-  release:
-    types: [published]
+  # Releases are currently uploaded manually; run this workflow by hand once
+  # APP_PRIVATE_KEY and APPSTORE_TOKEN secrets are configured.
+  workflow_dispatch:
 
 permissions:
   contents: write
