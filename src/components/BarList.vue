@@ -60,6 +60,11 @@ const max = computed(() => Math.max(1, ...props.items.map(i => i.count)))
 	white-space: nowrap;
 }
 
+.bar-list__action {
+	display: flex;
+	align-items: center;
+}
+
 .bar-list__value {
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;

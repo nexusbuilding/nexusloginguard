@@ -13,6 +13,7 @@ use OCA\NexusLoginGuard\Listener\LoginFailedListener;
 use OCA\NexusLoginGuard\Listener\TwoFactorFailedListener;
 use OCA\NexusLoginGuard\Listener\UserChangedListener;
 use OCA\NexusLoginGuard\Service\AccessService;
+use OCA\NexusLoginGuard\Service\BlockGuard;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -24,6 +25,7 @@ use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\User\Events\UserChangedEvent;
+use Psr\Log\LoggerInterface;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'nexusloginguard';
@@ -37,6 +39,20 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(AnyLoginFailedEvent::class, LoginFailedListener::class);
 		$context->registerEventListener(TwoFactorProviderChallengeFailed::class, TwoFactorFailedListener::class);
 		$context->registerEventListener(UserChangedEvent::class, UserChangedListener::class);
+
+		// Permanent IP / country blocks must apply to every web request – web UI,
+		// WebDAV, OCS, clients and public share links. register() is the only hook
+		// Nextcloud runs early for all of them. Errors fail open.
+		if (PHP_SAPI !== 'cli') {
+			try {
+				\OCP\Server::get(BlockGuard::class)->enforce();
+			} catch (\Throwable $e) {
+				try {
+					\OCP\Server::get(LoggerInterface::class)->warning('Login Guard: block check failed', ['exception' => $e]);
+				} catch (\Throwable) {
+				}
+			}
+		}
 	}
 
 	public function boot(IBootContext $context): void {

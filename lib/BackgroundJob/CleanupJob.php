@@ -12,6 +12,7 @@ namespace OCA\NexusLoginGuard\BackgroundJob;
 use OCA\NexusLoginGuard\Service\AccessService;
 use OCA\NexusLoginGuard\Service\ActionLogService;
 use OCA\NexusLoginGuard\Service\AttemptService;
+use OCA\NexusLoginGuard\Service\BlockService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\TimedJob;
@@ -23,6 +24,7 @@ class CleanupJob extends TimedJob {
 		private AttemptService $attempts,
 		private ActionLogService $actions,
 		private AccessService $access,
+		private BlockService $blocks,
 	) {
 		parent::__construct($time);
 		$this->setInterval(86400);
@@ -36,5 +38,8 @@ class CleanupJob extends TimedJob {
 		$this->attempts->deleteOlderThan($cutoff);
 		// Audit trail is kept a year at least
 		$this->actions->deleteOlderThan(min($cutoff, $this->time->getTime() - 365 * 86400));
+		// Expired temporary IP blocks and old entries of the blocked request log
+		$this->blocks->deleteExpired();
+		$this->blocks->deleteLogOlderThan($cutoff);
 	}
 }

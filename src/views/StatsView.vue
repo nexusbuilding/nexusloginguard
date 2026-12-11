@@ -19,7 +19,10 @@ import IconMagnify from 'vue-material-design-icons/Magnify.vue'
 import IconTimerSand from 'vue-material-design-icons/TimerSand.vue'
 import BarChart from '../components/BarChart.vue'
 import BarList from '../components/BarList.vue'
+import CountryBadge from '../components/CountryBadge.vue'
 import StatTile from '../components/StatTile.vue'
+import IconCancel from 'vue-material-design-icons/Cancel.vue'
+import { openBlockDialog, store } from '../store.ts'
 import ViewHeader from '../components/ViewHeader.vue'
 import { api, errorMessage, type Stats } from '../api.ts'
 import { APP_ID, failureReason } from '../utils.ts'
@@ -47,6 +50,7 @@ async function load() {
 }
 
 watch(period, load)
+watch(() => store.blockVersion, load)
 onMounted(load)
 </script>
 
@@ -140,6 +144,7 @@ onMounted(load)
 					<BarList :items="stats.topIps">
 						<template #label="{ item }">
 							<code>{{ item.ip }}</code>
+							<CountryBadge :cc="item.country" />
 						</template>
 						<template #action="{ item }">
 							<NcButton variant="tertiary"
@@ -151,6 +156,20 @@ onMounted(load)
 									<IconMagnify :size="18" />
 								</template>
 							</NcButton>
+							<NcButton v-if="!item.permanentlyBlocked"
+								variant="tertiary"
+								size="small"
+								:aria-label="t(APP_ID, 'Block {ip} permanently', { ip: item.ip })"
+								:title="t(APP_ID, 'Block {ip} permanently', { ip: item.ip })"
+								@click="openBlockDialog(item.ip)">
+								<template #icon>
+									<IconCancel :size="18" />
+								</template>
+							</NcButton>
+							<IconCancel v-else
+								:size="18"
+								class="blocked-icon"
+								:title="t(APP_ID, 'Permanently blocked')" />
 						</template>
 					</BarList>
 				</section>
@@ -210,6 +229,11 @@ onMounted(load)
 code {
 	font-family: var(--font-face-monospace, monospace);
 	font-size: 13px;
+}
+
+.blocked-icon {
+	color: var(--color-error-text);
+	padding: 0 9px;
 }
 
 .muted {

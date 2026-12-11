@@ -19,6 +19,7 @@ import IconAccountCheck from 'vue-material-design-icons/AccountCheck.vue'
 import IconAccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import IconAccountQuestion from 'vue-material-design-icons/AccountQuestion.vue'
 import IconAlertOctagon from 'vue-material-design-icons/AlertOctagon.vue'
+import IconCancel from 'vue-material-design-icons/Cancel.vue'
 import IconCounter from 'vue-material-design-icons/Counter.vue'
 import IconInformation from 'vue-material-design-icons/InformationOutline.vue'
 import IconLock from 'vue-material-design-icons/AccountLock.vue'
@@ -27,10 +28,12 @@ import IconMagnify from 'vue-material-design-icons/Magnify.vue'
 import IconRefresh from 'vue-material-design-icons/Refresh.vue'
 import IconShieldCheck from 'vue-material-design-icons/ShieldCheckOutline.vue'
 import IconTimerSand from 'vue-material-design-icons/TimerSand.vue'
+import CountryBadge from '../components/CountryBadge.vue'
 import StatTile from '../components/StatTile.vue'
 import StateChip from '../components/StateChip.vue'
 import ViewHeader from '../components/ViewHeader.vue'
 import { type Account, api, errorMessage } from '../api.ts'
+import { openBlockDialog, store } from '../store.ts'
 import { APP_ID, formatDateTime, formatNumber, loadPref, reasonText, relativeTime, savePref } from '../utils.ts'
 
 const props = defineProps<{ canEnable: boolean, policyMax: number }>()
@@ -107,6 +110,7 @@ async function load(silent = false) {
 	}
 }
 
+watch(() => store.blockVersion, () => load(true))
 watch(period, (p) => {
 	savePref('period', p.id)
 	load()
@@ -400,6 +404,8 @@ defineExpose({ unblock, enable, resetCounter, load, busy })
 						</td>
 						<td class="col-ip">
 							<code class="ip">{{ a.lastIp }}</code>
+							<CountryBadge :cc="a.lastIpCountry" class="cc" />
+							<span v-if="a.lastIpBlocked" class="banned" :title="t(APP_ID, 'Permanently blocked')">{{ t(APP_ID, 'blocked') }}</span>
 							<span v-if="a.ipCount > 1" class="more">+{{ a.ipCount - 1 }}</span>
 						</td>
 						<td class="actions" @click.stop>
@@ -437,6 +443,12 @@ defineExpose({ unblock, enable, resetCounter, load, busy })
 										<IconMagnify :size="20" />
 									</template>
 									{{ t(APP_ID, 'Check last IP address') }}
+								</NcActionButton>
+								<NcActionButton v-if="a.lastIp && !a.lastIpBlocked" close-after-click @click="openBlockDialog(a.lastIp)">
+									<template #icon>
+										<IconCancel :size="20" />
+									</template>
+									{{ t(APP_ID, 'Block last IP address permanently') }}
 								</NcActionButton>
 								<NcActionButton v-if="isActive(a) && a.state !== 'locked'" close-after-click @click="unblock(a)">
 									<template #icon>
@@ -717,6 +729,21 @@ defineExpose({ unblock, enable, resetCounter, load, busy })
 .ip {
 	font-family: var(--font-face-monospace, monospace);
 	font-size: 13px;
+}
+
+.banned {
+	margin-inline-start: 6px;
+	padding: 0 6px;
+	border-radius: var(--border-radius-small, 4px);
+	background: color-mix(in srgb, var(--color-error-text) 14%, transparent);
+	color: var(--color-error-text);
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+}
+
+.cc {
+	margin-inline-start: 6px;
 }
 
 .more {

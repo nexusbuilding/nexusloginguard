@@ -29,6 +29,13 @@ class ActionLogService {
 	public const ACTION_RESET_COUNTER = 'reset_counter';
 	public const ACTION_POLICY_LOCK = 'policy_lock';
 	public const ACTION_ACCOUNT_DISABLED = 'account_disabled';
+	public const ACTION_BLOCK_IP = 'block_ip';
+	public const ACTION_UNBLOCK_RULE = 'unblock_rule';
+	public const ACTION_ADD_EXCEPTION = 'add_exception';
+	public const ACTION_REMOVE_EXCEPTION = 'remove_exception';
+	public const ACTION_COUNTRY_RULES = 'country_rules';
+	public const ACTION_BLOCKING_ON = 'blocking_on';
+	public const ACTION_BLOCKING_OFF = 'blocking_off';
 
 	public function __construct(
 		private IDBConnection $db,

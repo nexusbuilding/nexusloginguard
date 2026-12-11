@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 1.1.0 – 2026-12-11
+
+### Added
+- Permanent blocking of IP addresses and networks (CIDR), optionally limited in time – directly from the account list, the account details, the IP check and the statistics
+- Country rules: block selected countries or allow only selected countries
+- Country of every IP address shown in the account list, details, IP check and statistics (public RIR allocation data, no license key, weekly update)
+- Exceptions (IP/network allowlist); private networks and the Nextcloud brute-force allowlist are always exempt
+- Blocked clients get 403 for every request – web interface, WebDAV, OCS, clients and public share links
+- Log of rejected requests with counters
+- Protection against locking yourself out, master switch, `occ nexusloginguard:unblock` and `occ nexusloginguard:geo-update`
+
 ## 1.0.2 – 2026-11-10
 
 ### Fixed

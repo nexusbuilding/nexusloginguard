@@ -16,16 +16,19 @@ import IconAccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import IconChartBar from 'vue-material-design-icons/ChartBar.vue'
 import IconHistory from 'vue-material-design-icons/History.vue'
 import IconIpNetwork from 'vue-material-design-icons/IpNetwork.vue'
+import IconShieldOff from 'vue-material-design-icons/ShieldOffOutline.vue'
 import AccountSidebar from './components/AccountSidebar.vue'
+import BlockIpDialog from './components/BlockIpDialog.vue'
 import AccountsView from './views/AccountsView.vue'
 import AuditView from './views/AuditView.vue'
+import BlockingView from './views/BlockingView.vue'
 import IpView from './views/IpView.vue'
 import StatsView from './views/StatsView.vue'
 import { type Account, api, type Meta } from './api.ts'
 import { APP_ID } from './utils.ts'
 import '@nextcloud/dialogs/style.css'
 
-type View = 'accounts' | 'stats' | 'ip' | 'audit'
+type View = 'accounts' | 'stats' | 'ip' | 'blocking' | 'audit'
 
 const config = loadState<{ isAdmin: boolean, canEnable: boolean }>(APP_ID, 'config', { isAdmin: false, canEnable: false })
 
@@ -77,6 +80,11 @@ function checkIp(ip: string) {
 						<IconIpNetwork :size="20" />
 					</template>
 				</NcAppNavigationItem>
+				<NcAppNavigationItem :name="t(APP_ID, 'Blocking')" :active="view === 'blocking'" @click="view = 'blocking'">
+					<template #icon>
+						<IconShieldOff :size="20" />
+					</template>
+				</NcAppNavigationItem>
 				<NcAppNavigationItem :name="t(APP_ID, 'Audit log')" :active="view === 'audit'" @click="view = 'audit'">
 					<template #icon>
 						<IconHistory :size="20" />
@@ -126,6 +134,7 @@ function checkIp(ip: string) {
 					@check-ip="checkIp" />
 				<StatsView v-else-if="view === 'stats'" @check-ip="checkIp" />
 				<IpView v-else-if="view === 'ip'" :initial-ip="ipToCheck" />
+				<BlockingView v-else-if="view === 'blocking'" />
 				<AuditView v-else-if="view === 'audit'" />
 			</div>
 		</NcAppContent>
@@ -139,6 +148,7 @@ function checkIp(ip: string) {
 			@enable="accountsView?.enable(selectedAccount)"
 			@reset-counter="accountsView?.resetCounter(selectedAccount)"
 			@changed="accountsView?.load(true)" />
+		<BlockIpDialog />
 	</NcContent>
 </template>
 

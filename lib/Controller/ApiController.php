@@ -13,6 +13,8 @@ use OCA\NexusLoginGuard\AppInfo\Application;
 use OCA\NexusLoginGuard\Service\AccessService;
 use OCA\NexusLoginGuard\Service\ActionLogService;
 use OCA\NexusLoginGuard\Service\AttemptService;
+use OCA\NexusLoginGuard\Service\BlockService;
+use OCA\NexusLoginGuard\Service\GeoService;
 use OCA\NexusLoginGuard\Service\PolicyService;
 use OCA\NexusLoginGuard\Service\ThrottleService;
 use OCP\AppFramework\Controller;
@@ -48,6 +50,8 @@ class ApiController extends Controller {
 		private ThrottleService $throttle,
 		private ActionLogService $actionLog,
 		private PolicyService $policy,
+		private GeoService $geo,
+		private BlockService $blocks,
 		private IL10N $l,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -203,6 +207,8 @@ class ApiController extends Controller {
 			'lastAttempt' => $agg['lastAttempt'],
 			'firstAttempt' => $agg['firstAttempt'],
 			'lastIp' => array_key_first($ips) ?? '',
+			'lastIpCountry' => ($first = array_key_first($ips)) !== null ? $this->geo->lookup($first) : null,
+			'lastIpBlocked' => $first !== null && $this->blocks->evaluate($first, true)['blocked'],
 			'ipCount' => count($ips),
 			'policyCount' => $policyCount,
 			'policyMax' => $policyMax,
@@ -223,7 +229,7 @@ class ApiController extends Controller {
 		$ips = $this->attempts->ipsForKey($key, $this->attempts->now() - 30 * 86400);
 		$ipRows = [];
 		foreach ($ips as $ip => $info) {
-			$ipRows[] = array_merge($this->throttle->ipStatus($ip), ['count30d' => $info['count'], 'last' => $info['last']]);
+			$ipRows[] = array_merge($this->throttle->ipStatus($ip), $this->blockInfo($ip), ['count30d' => $info['count'], 'last' => $info['last']]);
 		}
 		return new JSONResponse([
 			'key' => $key,
@@ -261,6 +267,7 @@ class ApiController extends Controller {
 			];
 		}
 		$data['topAccounts'] = $top;
+		$data['topIps'] = array_map(fn (array $r): array => $r + $this->blockInfo($r['ip']), $data['topIps']);
 
 		return new JSONResponse($data);
 	}
@@ -275,7 +282,22 @@ class ApiController extends Controller {
 		if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
 			return $this->error($this->l->t('Invalid IP address'), Http::STATUS_BAD_REQUEST);
 		}
-		return new JSONResponse($this->throttle->ipStatus($ip));
+		return new JSONResponse($this->throttle->ipStatus($ip) + $this->blockInfo($ip));
+	}
+
+	/**
+	 * Country and permanent block state of an IP address.
+	 *
+	 * @return array{country: ?string, permanentlyBlocked: bool, blockRule: string, exception: bool}
+	 */
+	private function blockInfo(string $ip): array {
+		$decision = $this->blocks->evaluate($ip, true);
+		return [
+			'country' => $decision['country'] ?? $this->geo->lookup($ip),
+			'permanentlyBlocked' => $decision['blocked'],
+			'blockRule' => $decision['rule'],
+			'exception' => $decision['reason'] === 'exception',
+		];
 	}
 
 	#[NoAdminRequired]

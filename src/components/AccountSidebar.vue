@@ -19,7 +19,10 @@ import IconCounter from 'vue-material-design-icons/Counter.vue'
 import IconHistory from 'vue-material-design-icons/History.vue'
 import IconIpNetwork from 'vue-material-design-icons/IpNetwork.vue'
 import IconLockOpen from 'vue-material-design-icons/LockOpenVariant.vue'
+import CountryBadge from './CountryBadge.vue'
 import StateChip from './StateChip.vue'
+import IconCancel from 'vue-material-design-icons/Cancel.vue'
+import { openBlockDialog, store } from '../store.ts'
 import { type Account, type AccountIp, api, type Attempt, errorMessage } from '../api.ts'
 import { APP_ID, clientLabel, failureReason, formatDateTime, ipState, reasonText, relativeTime, seconds } from '../utils.ts'
 
@@ -62,7 +65,7 @@ async function loadDetails() {
 	}
 }
 
-watch(() => [props.account.key, props.account.lastAttempt, props.account.state], loadDetails, { immediate: true })
+watch(() => [props.account.key, props.account.lastAttempt, props.account.state, store.blockVersion], loadDetails, { immediate: true })
 
 async function unblockIp(ip: string) {
 	let confirmed = false
@@ -190,8 +193,9 @@ async function unblockIp(ip: string) {
 			<ul v-else class="ip-list">
 				<li v-for="ip in ips" :key="ip.ip" class="ip-list__item">
 					<div class="ip-list__head">
-						<code>{{ ip.ip }}</code>
-						<span v-if="ip.bypass" class="tag">{{ t(APP_ID, 'Allowlisted') }}</span>
+						<span><code>{{ ip.ip }}</code> <CountryBadge :cc="ip.country" /></span>
+						<span v-if="ip.permanentlyBlocked" class="tag tag--blocked">{{ t(APP_ID, 'Permanently blocked') }}</span>
+						<span v-else-if="ip.bypass" class="tag">{{ t(APP_ID, 'Allowlisted') }}</span>
 						<StateChip v-else :state="ipState(ip)" />
 					</div>
 					<dl class="ip-list__facts">
@@ -206,17 +210,28 @@ async function unblockIp(ip: string) {
 						<dt>{{ t(APP_ID, 'Last failure') }}</dt>
 						<dd>{{ relativeTime(ip.last) }}</dd>
 					</dl>
-					<NcButton v-if="ip.blocked || ip.throttled"
-						variant="secondary"
-						size="small"
-						:disabled="ipBusy[ip.ip]"
-						@click="unblockIp(ip.ip)">
-						<template #icon>
-							<NcLoadingIcon v-if="ipBusy[ip.ip]" :size="18" />
-							<IconLockOpen v-else :size="18" />
-						</template>
-						{{ t(APP_ID, 'Unblock IP address') }}
-					</NcButton>
+					<div class="ip-list__actions">
+						<NcButton v-if="ip.blocked || ip.throttled"
+							variant="secondary"
+							size="small"
+							:disabled="ipBusy[ip.ip]"
+							@click="unblockIp(ip.ip)">
+							<template #icon>
+								<NcLoadingIcon v-if="ipBusy[ip.ip]" :size="18" />
+								<IconLockOpen v-else :size="18" />
+							</template>
+							{{ t(APP_ID, 'Unblock IP address') }}
+						</NcButton>
+						<NcButton v-if="!ip.permanentlyBlocked && !ip.exception"
+							variant="tertiary"
+							size="small"
+							@click="openBlockDialog(ip.ip)">
+							<template #icon>
+								<IconCancel :size="18" />
+							</template>
+							{{ t(APP_ID, 'Block permanently') }}
+						</NcButton>
+					</div>
 				</li>
 			</ul>
 			<p class="hint">
@@ -338,6 +353,12 @@ async function unblockIp(ip: string) {
 	border-radius: var(--border-radius-element, var(--border-radius-large));
 }
 
+.ip-list__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+}
+
 .ip-list__head {
 	display: flex;
 	align-items: center;
@@ -358,9 +379,26 @@ async function unblockIp(ip: string) {
 	color: var(--color-text-maxcontrast);
 }
 
+.ip-list__facts dt,
+.ip-list__facts dd {
+	margin: 0;
+	padding: 0;
+}
+
+.ip-list__facts dt {
+	text-align: start;
+	justify-self: start;
+}
+
 .ip-list__facts dd {
 	text-align: end;
 	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.tag--blocked {
+	background: color-mix(in srgb, var(--color-error-text) 14%, transparent) !important;
+	color: var(--color-error-text);
 	font-weight: 600;
 }
 

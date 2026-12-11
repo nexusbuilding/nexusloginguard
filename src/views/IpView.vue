@@ -13,7 +13,11 @@ import { onMounted, ref, watch } from 'vue'
 import IconIpNetwork from 'vue-material-design-icons/IpNetwork.vue'
 import IconLockOpen from 'vue-material-design-icons/LockOpenVariant.vue'
 import IconMagnify from 'vue-material-design-icons/Magnify.vue'
+import CountryBadge from '../components/CountryBadge.vue'
 import StateChip from '../components/StateChip.vue'
+import IconCancel from 'vue-material-design-icons/Cancel.vue'
+import { countryName } from '../countries.ts'
+import { openBlockDialog, store } from '../store.ts'
 import ViewHeader from '../components/ViewHeader.vue'
 import { api, errorMessage, type IpState } from '../api.ts'
 import { APP_ID, ipState, seconds } from '../utils.ts'
@@ -75,6 +79,7 @@ async function unblock() {
 	}
 }
 
+watch(() => store.blockVersion, () => { if (result.value) { check() } })
 watch(() => props.initialIp, (value) => {
 	if (value) {
 		ip.value = value
@@ -117,7 +122,11 @@ onMounted(() => {
 
 		<section v-if="result" class="card">
 			<div class="card__head">
-				<code class="card__ip">{{ result.ip }}</code>
+				<span>
+					<code class="card__ip">{{ result.ip }}</code>
+					<CountryBadge :cc="result.country" />
+					<span v-if="result.country" class="muted"> {{ countryName(result.country) }}</span>
+				</span>
 				<span v-if="result.bypass" class="tag">{{ t(APP_ID, 'Allowlisted – never throttled') }}</span>
 				<StateChip v-else :state="ipState(result)" />
 			</div>
@@ -147,16 +156,32 @@ onMounted(() => {
 					</div>
 				</div>
 			</div>
-			<NcButton v-if="result.blocked || result.throttled"
-				variant="primary"
-				:disabled="unblocking"
-				@click="unblock">
-				<template #icon>
-					<NcLoadingIcon v-if="unblocking" :size="20" />
-					<IconLockOpen v-else :size="20" />
-				</template>
-				{{ t(APP_ID, 'Unblock IP address') }}
-			</NcButton>
+			<NcNoteCard v-if="result.permanentlyBlocked" type="error">
+				{{ (result.blockRule ?? '').startsWith('country:')
+					? t(APP_ID, 'This address is blocked by the country rule ({country}) and gets 403 for every request.', { country: (result.blockRule ?? '').slice(8) })
+					: t(APP_ID, 'This address is blocked permanently and gets 403 for every request.') }}
+			</NcNoteCard>
+			<NcNoteCard v-else-if="result.exception" type="success">
+				{{ t(APP_ID, 'This address is on the exception list and is never blocked.') }}
+			</NcNoteCard>
+			<div class="card__actions">
+				<NcButton v-if="result.blocked || result.throttled"
+					variant="primary"
+					:disabled="unblocking"
+					@click="unblock">
+					<template #icon>
+						<NcLoadingIcon v-if="unblocking" :size="20" />
+						<IconLockOpen v-else :size="20" />
+					</template>
+					{{ t(APP_ID, 'Unblock IP address') }}
+				</NcButton>
+				<NcButton v-if="!result.permanentlyBlocked && !result.exception" variant="error" @click="openBlockDialog(result.ip)">
+					<template #icon>
+						<IconCancel :size="20" />
+					</template>
+					{{ t(APP_ID, 'Block permanently') }}
+				</NcButton>
+			</div>
 		</section>
 	</div>
 </template>
@@ -180,6 +205,16 @@ onMounted(() => {
 	border: 1px solid var(--color-border);
 	border-radius: var(--border-radius-container-large, var(--border-radius-large));
 	background: var(--color-main-background);
+}
+
+.card__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.muted {
+	color: var(--color-text-maxcontrast);
 }
 
 .card__head {

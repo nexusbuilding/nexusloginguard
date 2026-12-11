@@ -34,6 +34,8 @@ export interface Account {
 	lastAttempt: number
 	firstAttempt: number
 	lastIp: string
+	lastIpCountry: string | null
+	lastIpBlocked: boolean
 	ipCount: number
 	policyCount: number
 	policyMax: number
@@ -49,6 +51,10 @@ export interface IpState {
 	blocked: boolean
 	throttled: boolean
 	bypass: boolean
+	country?: string | null
+	permanentlyBlocked?: boolean
+	blockRule?: string
+	exception?: boolean
 }
 
 export interface AccountIp extends IpState {
@@ -81,7 +87,7 @@ export interface Stats {
 	days: number
 	perDay: { day: string, count: number }[]
 	reasons: { reason: string, count: number }[]
-	topIps: { ip: string, count: number }[]
+	topIps: { ip: string, count: number, country: string | null, permanentlyBlocked: boolean }[]
 	topAccounts: { key: string, uid: string | null, displayName: string, exists: boolean, count: number }[]
 	totals: { h24: number, d7: number, range: number, accounts: number, ips: number }
 	live: { blockedIps: number, throttledIps: number }
@@ -93,6 +99,43 @@ export interface AuditEntry {
 	target: string
 	details: string
 	occurred: number
+}
+
+export interface BlockRule {
+	id: number
+	type: 'block' | 'allow'
+	cidr: string
+	country: string | null
+	comment: string
+	createdBy: string
+	createdAt: number
+	expiresAt: number
+	hits: number
+	lastHit: number
+}
+
+export interface BlockedEntry {
+	ip: string
+	country: string
+	rule: string
+	hits: number
+	firstSeen: number
+	lastSeen: number
+}
+
+export interface BlockingState {
+	enabled: boolean
+	isAdmin: boolean
+	currentIp: string
+	currentCountry: string | null
+	rules: BlockRule[]
+	exceptions: BlockRule[]
+	countryMode: 'block' | 'allow'
+	countries: string[]
+	countryRulesActive: boolean
+	geo: { enabled: boolean, rows: number, updatedAt: number, error: string, queued: boolean }
+	log: BlockedEntry[]
+	totals: { h24: { requests: number, ips: number }, d7: { requests: number, ips: number } }
 }
 
 const url = (path: string) => generateUrl('/apps/nexusloginguard' + path)
@@ -137,6 +180,27 @@ export const api = {
 	},
 	async actions(): Promise<AuditEntry[]> {
 		return (await axios.get(url('/api/actions'))).data.actions
+	},
+	async blocking(): Promise<BlockingState> {
+		return (await axios.get(url('/api/blocking'))).data
+	},
+	async blockIp(value: string, comment: string, days: number): Promise<BlockRule> {
+		return (await axios.post(url('/api/blocking/ip'), { value, comment, days })).data
+	},
+	async removeRule(id: number): Promise<void> {
+		await axios.delete(url(`/api/blocking/rule/${id}`))
+	},
+	async addException(value: string, comment: string): Promise<BlockRule> {
+		return (await axios.post(url('/api/blocking/exception'), { value, comment })).data
+	},
+	async saveCountries(mode: 'block' | 'allow', countries: string[]): Promise<BlockingState> {
+		return (await axios.put(url('/api/blocking/countries'), { mode, countries })).data
+	},
+	async setBlockingEnabled(enabled: boolean): Promise<void> {
+		await axios.put(url('/api/blocking/enabled'), { enabled })
+	},
+	async geoUpdate(): Promise<void> {
+		await axios.post(url('/api/blocking/geo-update'))
 	},
 	async saveSettings(settings: { groups: string[], managersCanEnable: boolean, retentionDays: number }) {
 		return (await axios.put(url('/settings'), settings)).data
