@@ -13,6 +13,7 @@ use OCA\NexusLoginGuard\Service\AccessService;
 use OCA\NexusLoginGuard\Service\ActionLogService;
 use OCA\NexusLoginGuard\Service\AttemptService;
 use OCA\NexusLoginGuard\Service\BlockService;
+use OCA\NexusLoginGuard\Service\LoginService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJob;
 use OCP\BackgroundJob\TimedJob;
@@ -25,6 +26,7 @@ class CleanupJob extends TimedJob {
 		private ActionLogService $actions,
 		private AccessService $access,
 		private BlockService $blocks,
+		private LoginService $logins,
 	) {
 		parent::__construct($time);
 		$this->setInterval(86400);
@@ -41,5 +43,6 @@ class CleanupJob extends TimedJob {
 		// Expired temporary IP blocks and old entries of the blocked request log
 		$this->blocks->deleteExpired();
 		$this->blocks->deleteLogOlderThan($cutoff);
+		$this->logins->deleteOlderThan($cutoff);
 	}
 }

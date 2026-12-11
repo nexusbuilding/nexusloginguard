@@ -11,9 +11,10 @@ import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import IconAccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import IconChartBar from 'vue-material-design-icons/ChartBar.vue'
+import IconEarth from 'vue-material-design-icons/Earth.vue'
 import IconHistory from 'vue-material-design-icons/History.vue'
 import IconIpNetwork from 'vue-material-design-icons/IpNetwork.vue'
 import IconShieldOff from 'vue-material-design-icons/ShieldOffOutline.vue'
@@ -22,17 +23,24 @@ import BlockIpDialog from './components/BlockIpDialog.vue'
 import AccountsView from './views/AccountsView.vue'
 import AuditView from './views/AuditView.vue'
 import BlockingView from './views/BlockingView.vue'
+import DashboardView from './views/DashboardView.vue'
 import IpView from './views/IpView.vue'
 import StatsView from './views/StatsView.vue'
 import { type Account, api, type Meta } from './api.ts'
 import { APP_ID } from './utils.ts'
 import '@nextcloud/dialogs/style.css'
 
-type View = 'accounts' | 'stats' | 'ip' | 'blocking' | 'audit'
+type View = 'dashboard' | 'accounts' | 'stats' | 'ip' | 'blocking' | 'audit'
+const VIEWS: View[] = ['dashboard', 'accounts', 'stats', 'ip', 'blocking', 'audit']
 
 const config = loadState<{ isAdmin: boolean, canEnable: boolean }>(APP_ID, 'config', { isAdmin: false, canEnable: false })
 
-const view = ref<View>('accounts')
+// Deep links like …/apps/nexusloginguard/#dashboard (used by notifications)
+const initialView = window.location.hash.replace('#', '') as View
+const view = ref<View>(VIEWS.includes(initialView) ? initialView : 'dashboard')
+watch(view, (v) => {
+	window.history.replaceState(null, '', `#${v}`)
+})
 const meta = ref<Meta | null>(null)
 const blockedCount = ref(0)
 const ipToCheck = ref('')
@@ -62,6 +70,11 @@ function checkIp(ip: string) {
 	<NcContent :app-name="APP_ID">
 		<NcAppNavigation :aria-label="t(APP_ID, 'Login Guard navigation')">
 			<template #list>
+				<NcAppNavigationItem :name="t(APP_ID, 'Dashboard')" :active="view === 'dashboard'" @click="view = 'dashboard'">
+					<template #icon>
+						<IconEarth :size="20" />
+					</template>
+				</NcAppNavigationItem>
 				<NcAppNavigationItem :name="t(APP_ID, 'Accounts')" :active="view === 'accounts'" @click="view = 'accounts'">
 					<template #icon>
 						<IconAccountMultiple :size="20" />
@@ -124,7 +137,8 @@ function checkIp(ip: string) {
 					</NcNoteCard>
 				</div>
 
-				<AccountsView v-if="view === 'accounts'"
+				<DashboardView v-if="view === 'dashboard'" @check-ip="checkIp" />
+				<AccountsView v-else-if="view === 'accounts'"
 					ref="accountsView"
 					v-model:selected="selectedKey"
 					:can-enable="config.canEnable"

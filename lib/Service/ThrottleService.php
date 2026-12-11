@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\NexusLoginGuard\Service;
 
 use OCP\IConfig;
+use OCP\IRequest;
 use OCP\Security\Bruteforce\IThrottler;
 use Psr\Log\LoggerInterface;
 
@@ -46,6 +47,17 @@ class ThrottleService {
 		private IConfig $config,
 		private LoggerInterface $logger,
 	) {
+	}
+
+	/**
+	 * True if the request carries an X-Forwarded-For header but Nextcloud
+	 * still uses the direct peer address – i.e. the reverse proxy is not
+	 * listed in "trusted_proxies" and all clients appear with the proxy IP.
+	 */
+	public static function proxyHeaderIgnored(IRequest $request): bool {
+		$forwarded = $request->getHeader('X-Forwarded-For');
+		$peer = $_SERVER['REMOTE_ADDR'] ?? '';
+		return $forwarded !== '' && $peer !== '' && $request->getRemoteAddress() === $peer;
 	}
 
 	public function maxAttempts(): int {

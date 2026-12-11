@@ -109,15 +109,8 @@ class ApiController extends Controller {
 		]);
 	}
 
-	/**
-	 * True if the request carries an X-Forwarded-For header but Nextcloud
-	 * still uses the direct peer address – i.e. the reverse proxy is not
-	 * listed in "trusted_proxies" and all clients appear with the proxy IP.
-	 */
 	private function proxyHeaderIgnored(): bool {
-		$forwarded = $this->request->getHeader('X-Forwarded-For');
-		$peer = $_SERVER['REMOTE_ADDR'] ?? '';
-		return $forwarded !== '' && $peer !== '' && $this->request->getRemoteAddress() === $peer;
+		return ThrottleService::proxyHeaderIgnored($this->request);
 	}
 
 	#[NoAdminRequired]

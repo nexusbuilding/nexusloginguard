@@ -27,6 +27,7 @@
 /REUSE.toml
 /js/*.map
 /vendor-bin
+/scripts
 /vendor/bin
 /README.md
 /*.zip

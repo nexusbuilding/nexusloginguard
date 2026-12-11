@@ -98,6 +98,13 @@ export function actionLabel(action: string): string {
 	case 'reset_counter': return t(APP_ID, 'Failed login counter reset')
 	case 'policy_lock': return t(APP_ID, 'Account locked by password policy')
 	case 'account_disabled': return t(APP_ID, 'Account disabled')
+	case 'block_ip': return t(APP_ID, 'IP address blocked permanently')
+	case 'unblock_rule': return t(APP_ID, 'Permanent block removed')
+	case 'add_exception': return t(APP_ID, 'Exception added')
+	case 'remove_exception': return t(APP_ID, 'Exception removed')
+	case 'country_rules': return t(APP_ID, 'Country rules changed')
+	case 'blocking_on': return t(APP_ID, 'Blocking switched on')
+	case 'blocking_off': return t(APP_ID, 'Blocking switched off')
 	default: return action
 	}
 }

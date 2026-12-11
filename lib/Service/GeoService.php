@@ -34,6 +34,9 @@ use Psr\Log\LoggerInterface;
  */
 class GeoService {
 	public const TABLE = 'nexuslg_geo';
+	/** Pseudo country codes (ISO user-assigned range) */
+	public const UNKNOWN = 'ZZ';
+	public const PRIVATE = 'XP';
 
 	public const SOURCES = [
 		'ripencc' => 'https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-extended-latest',
@@ -88,6 +91,21 @@ class GeoService {
 			'updatedAt' => $this->appConfig->getValueInt(Application::APP_ID, self::KEY_UPDATED, 0),
 			'error' => $this->appConfig->getValueString(Application::APP_ID, self::KEY_ERROR, ''),
 		];
+	}
+
+	/**
+	 * Code stored with log entries: ISO country, {@see self::PRIVATE} for
+	 * internal addresses, {@see self::UNKNOWN} if not found, null while no
+	 * country data is available (looked up again later).
+	 */
+	public function storageCode(string $ip): ?string {
+		if (IpRange::toHex($ip) !== null && !IpRange::isPublic($ip)) {
+			return self::PRIVATE;
+		}
+		if (!$this->hasData()) {
+			return null;
+		}
+		return $this->lookup($ip) ?? self::UNKNOWN;
 	}
 
 	/** ISO 3166 alpha-2 country code of the registered owner, or null if unknown */

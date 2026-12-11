@@ -138,6 +138,77 @@ export interface BlockingState {
 	totals: { h24: { requests: number, ips: number }, d7: { requests: number, ips: number } }
 }
 
+export interface CountryRow {
+	cc: string
+	failed: number
+	failedIps: number
+	names: number
+	blocked: number
+	blockedIps: number
+	logins: number
+	loginUsers: number
+}
+
+export interface Spray { ip: string, country: string, names: number, attempts: number, last: number }
+export interface Target { loginName: string, uid: string | null, ips: number, countries: number, attempts: number, last: number }
+
+export interface Dashboard {
+	hours: number
+	since: number
+	isAdmin: boolean
+	countries: CountryRow[]
+	totals: { failed: number, failedIps: number, blocked: number, blockedIps: number, logins: number, countries: number }
+	timeline: { unit: 'hour' | 'day', buckets: { ts: number, count: number }[] }
+	patterns: {
+		thresholds: { sprayNames: number, targetIps: number, spikeMin: number }
+		spraying: Spray[]
+		targeted: Target[]
+		spike: { lastHour: number, average: number, spike: boolean }
+		topNames: { loginName: string, known: boolean, count: number, ips: number }[]
+	}
+	blockedCountries: { mode: 'block' | 'allow', countries: string[] }
+	geo: { enabled: boolean, rows: number, updatedAt: number, error: string }
+}
+
+export interface CountryDetails {
+	ips: { ip: string, attempts: number, names: number, last: number }[]
+	names: { loginName: string, known: boolean, count: number }[]
+	blocked: { ip: string, hits: number, rule: string, lastSeen: number }[]
+	logins: { uid: string, ip: string, country: string, userAgent: string, newCountry: boolean, occurred: number }[]
+}
+
+export interface FeedItem {
+	type: 'failed' | 'rejected' | 'login' | 'action'
+	ts: number
+	ip: string
+	country: string
+	name: string
+	detail: string
+	actor: string
+	count: number
+	flag: boolean
+}
+
+export interface SecurityCheck {
+	id: string
+	group: 'server' | 'accounts' | 'data' | 'guard'
+	status: 'ok' | 'warn' | 'bad' | 'info'
+	title: string
+	detail: string
+	items: string[]
+	link: string
+}
+
+export interface NotifyConfig {
+	users: string[]
+	groups: string[]
+	bell: boolean
+	mail: boolean
+	triggers: { adminCountry: boolean, attack: boolean, policyLock: boolean }
+	thresholds: { sprayNames: number, targetIps: number, spikeMin: number }
+	recipientCount?: number
+}
+
 const url = (path: string) => generateUrl('/apps/nexusloginguard' + path)
 
 /**
@@ -201,6 +272,24 @@ export const api = {
 	},
 	async geoUpdate(): Promise<void> {
 		await axios.post(url('/api/blocking/geo-update'))
+	},
+	async dashboard(hours: number): Promise<Dashboard> {
+		return (await axios.get(url('/api/dashboard'), { params: { hours } })).data
+	},
+	async dashboardCountry(cc: string, hours: number): Promise<CountryDetails> {
+		return (await axios.get(url('/api/dashboard/country'), { params: { cc, hours } })).data
+	},
+	async feed(limit = 60): Promise<FeedItem[]> {
+		return (await axios.get(url('/api/dashboard/feed'), { params: { limit } })).data.items
+	},
+	async checks(): Promise<{ overall: 'ok' | 'warn' | 'bad', checks: SecurityCheck[] }> {
+		return (await axios.get(url('/api/dashboard/checks'))).data
+	},
+	async saveNotifications(config: NotifyConfig): Promise<NotifyConfig> {
+		return (await axios.put(url('/settings/notifications'), config)).data
+	},
+	async testNotification(): Promise<{ recipients: number, bell: boolean, mail: { sent: number, failed: number, noAddress: number } | null }> {
+		return (await axios.post(url('/settings/notifications/test'))).data
 	},
 	async saveSettings(settings: { groups: string[], managersCanEnable: boolean, retentionDays: number }) {
 		return (await axios.put(url('/settings'), settings)).data

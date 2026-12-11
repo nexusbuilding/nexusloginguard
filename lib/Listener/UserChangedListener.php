@@ -10,9 +10,12 @@ declare(strict_types=1);
 namespace OCA\NexusLoginGuard\Listener;
 
 use OCA\NexusLoginGuard\Service\ActionLogService;
+use OCA\NexusLoginGuard\Service\GeoService;
+use OCA\NexusLoginGuard\Service\NotificationService;
 use OCA\NexusLoginGuard\Service\PolicyService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\IRequest;
 use OCP\IUserSession;
 use OCP\User\Events\UserChangedEvent;
 use Psr\Log\LoggerInterface;
@@ -32,6 +35,9 @@ class UserChangedListener implements IEventListener {
 		private PolicyService $policy,
 		private ActionLogService $actionLog,
 		private IUserSession $userSession,
+		private NotificationService $notifications,
+		private GeoService $geo,
+		private IRequest $request,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -59,6 +65,14 @@ class UserChangedListener implements IEventListener {
 			} elseif (PHP_SAPI !== 'cli' && $actor === null && $this->policy->isActive()) {
 				$this->policy->recordDisabled($uid, PolicyService::REASON_POLICY, PolicyService::POLICY_APP);
 				$this->actionLog->add(PolicyService::POLICY_APP, ActionLogService::ACTION_POLICY_LOCK, $uid, (string)$this->policy->maxAttempts());
+				// The account is disabled during the request with the last failed attempt
+				$ip = $this->request->getRemoteAddress();
+				$this->notifications->alert(NotificationService::TYPE_ACCOUNT_LOCKED, [
+					'uid' => $uid,
+					'attempts' => $this->policy->maxAttempts(),
+					'ip' => $ip,
+					'country' => $this->geo->lookup($ip) ?? '',
+				], $uid, 3600);
 			} else {
 				$this->policy->recordDisabled($uid, PolicyService::REASON_SYSTEM, PHP_SAPI === 'cli' ? 'occ' : '');
 			}

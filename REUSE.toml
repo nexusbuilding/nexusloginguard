@@ -9,6 +9,12 @@ SPDX-FileCopyrightText = "2026 Yannik / Nexus Building"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
+path = ["src/data/world.json", "src/data/centroids.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Natural Earth (public domain), converted by world-atlas (Mike Bostock, ISC)"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
 path = ["js/**", "css/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Yannik / Nexus Building and Nextcloud contributors"

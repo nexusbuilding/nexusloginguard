@@ -1,6 +1,6 @@
 {
   "name": "nexusloginguard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Failed logins per user, live brute-force status and unblocking for Nextcloud",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -22,6 +22,10 @@
     "@nextcloud/l10n": "^3.4.1",
     "@nextcloud/router": "^3.2.0",
     "@nextcloud/vue": "^9.14.1",
+    "d3-geo": "^3.1.1",
+    "d3-selection": "^3.0.0",
+    "d3-zoom": "^3.0.0",
+    "topojson-client": "^3.1.0",
     "vue": "^3.5.45",
     "vue-material-design-icons": "^5.4.0"
   },
@@ -30,9 +34,14 @@
     "@nextcloud/eslint-config": "^8.4.2",
     "@nextcloud/stylelint-config": "^3.1.1",
     "@nextcloud/vite-config": "^2.5.4",
+    "@types/d3-geo": "^3.1.0",
+    "@types/d3-selection": "^3.0.11",
+    "@types/d3-zoom": "^3.0.8",
+    "@types/topojson-client": "^3.1.5",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "^5.9.3",
-    "vite": "^7.3.2"
+    "vite": "^7.3.2",
+    "world-atlas": "^2.0.2"
   },
   "engines": {
     "node": "^22.0.0 || ^24.0.0",

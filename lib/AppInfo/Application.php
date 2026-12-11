@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace OCA\NexusLoginGuard\AppInfo;
 
 use OCA\NexusLoginGuard\Listener\LoginFailedListener;
+use OCA\NexusLoginGuard\Listener\LoginSucceededListener;
 use OCA\NexusLoginGuard\Listener\TwoFactorFailedListener;
 use OCA\NexusLoginGuard\Listener\UserChangedListener;
+use OCA\NexusLoginGuard\Notification\Notifier;
 use OCA\NexusLoginGuard\Service\AccessService;
 use OCA\NexusLoginGuard\Service\BlockGuard;
 use OCP\AppFramework\App;
@@ -24,6 +26,7 @@ use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
+use OCP\User\Events\PostLoginEvent;
 use OCP\User\Events\UserChangedEvent;
 use Psr\Log\LoggerInterface;
 
@@ -39,6 +42,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(AnyLoginFailedEvent::class, LoginFailedListener::class);
 		$context->registerEventListener(TwoFactorProviderChallengeFailed::class, TwoFactorFailedListener::class);
 		$context->registerEventListener(UserChangedEvent::class, UserChangedListener::class);
+		$context->registerEventListener(PostLoginEvent::class, LoginSucceededListener::class);
+		$context->registerNotifierService(Notifier::class);
 
 		// Permanent IP / country blocks must apply to every web request – web UI,
 		// WebDAV, OCS, clients and public share links. register() is the only hook

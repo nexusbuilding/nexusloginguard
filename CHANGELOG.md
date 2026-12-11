@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 1.2.0 – 2026-12-11
+
+### Added
+- Security dashboard (new start page): world map of failed logins, rejected requests and admin logins per country with zoom, layers, time ranges (1 h – all) and country details with one-click blocking
+- Attack pattern detection: password spraying, distributed attacks on one account, spikes, most attacked login names
+- Security check for administrators: HTTPS, reverse proxy, brute-force protection, debug mode, 2FA enforcement and admins without 2FA, number of admins, password policy, account lock, public links without password/expiry, inactive accounts, audit logging, country data, alerts
+- Live event feed (failed logins, rejected requests, admin logins, actions)
+- Security alerts via notification bell / push and e-mail to selected users and groups: admin login from a new country, attack detected, account locked by the password policy; configurable thresholds, cool-down, test button
+- Country of each failed login is stored; older entries are filled in automatically
+
+### Fixed
+- Audit log showed internal names for block actions
+
 ## 1.1.0 – 2026-12-11
 
 ### Added

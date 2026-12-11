@@ -12,6 +12,8 @@ Login Guard records failed logins per account and shows the live state of Nextcl
 
 ## Features
 
+- **Security dashboard**: offline world map (country level) of failed logins, rejected requests and admin logins with zoom, time ranges from 1 hour to the whole retention period and one-click country blocking; attack patterns (password spraying, distributed attacks on one account, spikes, most attacked login names); a security check of the instance (HTTPS, reverse proxy, brute-force protection, debug mode, 2FA for admins, password policy, public links, inactive accounts …); live event feed
+- **Security alerts** to selected users and groups via the notification bell (incl. push to the mobile apps) and e-mail: admin login from a new country, attack detected, account locked by the password policy – with cool-down against alert floods and a test button
 - Per-account overview of failed logins with last IP, client and reason (wrong password, unknown login name, disabled account, failed 2FA)
 - Live brute-force state per IP – *throttled* (with the current delay) or *blocked* (HTTP 429) – read through `OCP\Security\Bruteforce\IThrottler`, so it works with the database **and** the Redis backend
 - Unblock an account (all its IPs of the last 48 h) or a single IP; optionally re-enable disabled accounts
@@ -48,6 +50,13 @@ occ nexusloginguard:unblock 203.0.113.17
 # switch all blocking off immediately
 occ config:app:set nexusloginguard blocking_enabled --value=false --type=boolean
 ```
+
+## Security dashboard and alerts
+
+- The map is rendered locally from [Natural Earth](https://www.naturalearthdata.com/) data (public domain, via `world-atlas`) – no map tiles, no external requests.
+- Only **administrators** see successful admin logins and the security check; delegated groups see attacks only. Successful logins are only stored for administrators.
+- Alerts are configured in *Administration settings → Security → Login Guard: security alerts*. E-mails are sent by the background job, so cron must be running. Thresholds can be changed there as well.
+- "New country" alerts learn from the first login of each administrator after the update; that login itself does not alert.
 
 ## Installation
 

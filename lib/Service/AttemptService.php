@@ -39,6 +39,7 @@ class AttemptService {
 		private IRequest $request,
 		private ITimeFactory $time,
 		private IConfig $config,
+		private GeoService $geo,
 	) {
 	}
 
@@ -49,12 +50,19 @@ class AttemptService {
 	public function log(?string $uid, string $loginName, string $reason): void {
 		$now = $this->now();
 		$ua = $this->request->getHeader('User-Agent');
+		$ip = $this->request->getRemoteAddress();
+		try {
+			$country = $this->geo->storageCode($ip);
+		} catch (\Throwable) {
+			$country = null;
+		}
 
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert(self::TABLE)->values([
 			'uid' => $qb->createNamedParameter($uid),
 			'login_name' => $qb->createNamedParameter(mb_substr($loginName, 0, 255)),
-			'ip' => $qb->createNamedParameter(mb_substr($this->request->getRemoteAddress(), 0, 64)),
+			'ip' => $qb->createNamedParameter(mb_substr($ip, 0, 64)),
+			'country' => $qb->createNamedParameter($country),
 			'user_agent' => $qb->createNamedParameter($ua === '' ? null : mb_substr($ua, 0, 255)),
 			'reason' => $qb->createNamedParameter($reason),
 			'occurred' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
