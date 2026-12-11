@@ -40,7 +40,7 @@
     "@types/topojson-client": "^3.1.5",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "^5.9.3",
-    "vite": "^7.3.2",
+    "vite": "^8.4.2",
     "world-atlas": "^2.0.2"
   },
   "engines": {
