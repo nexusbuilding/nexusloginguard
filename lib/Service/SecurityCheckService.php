@@ -57,6 +57,7 @@ class SecurityCheckService {
 		private BlockService $blocks,
 		private GeoService $geo,
 		private NotificationService $notifications,
+		private ProtectionService $protection,
 		private IL10N $l,
 		private LoggerInterface $logger,
 	) {
@@ -89,6 +90,10 @@ class SecurityCheckService {
 		return $this->url->linkToRoute('settings.AdminSettings.index', ['section' => $section]);
 	}
 
+	private function appPage(string $view): string {
+		return $this->url->linkToRoute(Application::APP_ID . '.page.index') . '#' . $view;
+	}
+
 	private function coreValue(string $key, string $default): string {
 		try {
 			return $this->appConfig->getValueString('core', $key, $default);
@@ -100,7 +105,7 @@ class SecurityCheckService {
 	/** @return list<Check> */
 	public function run(bool $proxyHeaderIgnored): array {
 		$checks = [];
-		foreach (['https', 'proxy', 'bruteforce', 'debug', '2fa_enforced', '2fa_admins', 'admins', 'password_policy', 'max_attempts', 'shares', 'inactive', 'audit', 'geo', 'alerts'] as $id) {
+		foreach (['https', 'proxy', 'bruteforce', 'debug', '2fa_enforced', '2fa_admins', 'admins', 'password_policy', 'max_attempts', 'shares', 'inactive', 'audit', 'suspicious', 'auto_block', 'admin_access', 'geo', 'alerts'] as $id) {
 			try {
 				$result = match ($id) {
 					'https' => $this->checkHttps(),
@@ -115,6 +120,9 @@ class SecurityCheckService {
 					'shares' => $this->checkLinkShares(),
 					'inactive' => $this->checkInactiveAccounts(),
 					'audit' => $this->checkAudit(),
+					'suspicious' => $this->checkSuspiciousLogin(),
+					'auto_block' => $this->checkAutoBlock(),
+					'admin_access' => $this->checkAdminAccess(),
 					'geo' => $this->checkCountryData(),
 					'alerts' => $this->checkAlerts(),
 				};
@@ -257,7 +265,7 @@ class SecurityCheckService {
 		$result->closeCursor();
 
 		$enforced = $this->shareManager->shareApiLinkEnforcePassword(false);
-		$link = $this->adminSettings('sharing');
+		$link = $open > 0 ? $this->appPage('shares') : $this->adminSettings('sharing');
 		$policy = $enforced ? $this->l->t('Passwords for new links are enforced.') : $this->l->t('Passwords for new links are not enforced.');
 		if ($open === 0) {
 			return self::check('shares', 'data', 'ok', $this->l->t('Public share links'), $this->l->t('No links without password and expiration date.') . ' ' . $policy, [], $link);
@@ -312,6 +320,33 @@ class SecurityCheckService {
 		return $this->appManager->isEnabledForUser('admin_audit')
 			? self::check('audit', 'data', 'ok', $this->l->t('Audit logging'), $this->l->t('The "Auditing / Logging" app records logins, shares and file access.'))
 			: self::check('audit', 'data', 'info', $this->l->t('Audit logging'), $this->l->t('The "Auditing / Logging" app is disabled. It records logins, shares and file access and helps to investigate incidents.'));
+	}
+
+	/** @return Check */
+	private function checkSuspiciousLogin(): array {
+		return $this->appManager->isEnabledForUser('suspicious_login')
+			? self::check('suspicious', 'accounts', 'ok', $this->l->t('Suspicious login detection'), $this->l->t('The "Suspicious login" app warns users about logins from unusual addresses.'))
+			: self::check('suspicious', 'accounts', 'info', $this->l->t('Suspicious login detection'), $this->l->t('The official "Suspicious login" app learns from which addresses each user normally signs in and warns them about unusual logins. It complements the alerts of Login Guard.'));
+	}
+
+	/** @return Check */
+	private function checkAutoBlock(): array {
+		$c = $this->protection->config();
+		$link = $this->appPage('protection');
+		if ($c['autoBlock'] || $c['honeypot']) {
+			return self::check('auto_block', 'guard', 'ok', $this->l->t('Automatic blocking'), $this->l->t('Attacking addresses are blocked automatically.'), [], $link);
+		}
+		return self::check('auto_block', 'guard', 'info', $this->l->t('Automatic blocking'), $this->l->t('Off. Attackers are only slowed down by the brute-force protection and can keep trying. Automatic blocking and trap login names stop them completely.'), [], $link);
+	}
+
+	/** @return Check */
+	private function checkAdminAccess(): array {
+		$c = $this->protection->config();
+		$link = $this->appPage('protection');
+		if ($c['adminRestrict'] && ($c['adminNetworks'] !== [] || $c['adminCountries'] !== [])) {
+			return self::check('admin_access', 'accounts', 'ok', $this->l->t('Administrator access'), $this->l->t('Administrators can only sign in from allowed networks or countries.'), [], $link);
+		}
+		return self::check('admin_access', 'accounts', 'info', $this->l->t('Administrator access'), $this->l->t('Administrators can sign in from anywhere. Restricting them to your networks or countries makes a stolen admin password useless.'), [], $link);
 	}
 
 	/** @return Check */

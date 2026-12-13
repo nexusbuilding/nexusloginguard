@@ -10,9 +10,11 @@ declare(strict_types=1);
 namespace OCA\NexusLoginGuard\Listener;
 
 use OCA\NexusLoginGuard\Service\AttemptService;
+use OCA\NexusLoginGuard\Service\ProtectionService;
 use OCP\Authentication\Events\AnyLoginFailedEvent;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
+use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
@@ -25,6 +27,8 @@ class LoginFailedListener implements IEventListener {
 	public function __construct(
 		private AttemptService $attempts,
 		private IUserManager $userManager,
+		private ProtectionService $protection,
+		private IRequest $request,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -46,6 +50,7 @@ class LoginFailedListener implements IEventListener {
 			}
 
 			$this->attempts->log($user?->getUID(), $loginName, $reason);
+			$this->protection->onFailedLogin($this->request->getRemoteAddress(), $loginName, $user !== null);
 		} catch (\Throwable $e) {
 			// Never break the login flow because of logging
 			$this->logger->warning('nexusloginguard: could not log failed login', ['exception' => $e]);

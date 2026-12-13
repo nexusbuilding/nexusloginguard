@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\NexusLoginGuard\BackgroundJob;
 
+use OCA\NexusLoginGuard\Service\CriticalChangeService;
 use OCA\NexusLoginGuard\Service\DashboardService;
 use OCA\NexusLoginGuard\Service\NotificationService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -28,6 +29,7 @@ class AttackDetectionJob extends TimedJob {
 		ITimeFactory $time,
 		private DashboardService $dashboard,
 		private NotificationService $notifications,
+		private CriticalChangeService $changes,
 	) {
 		parent::__construct($time);
 		$this->setInterval(300);
@@ -38,6 +40,7 @@ class AttackDetectionJob extends TimedJob {
 	#[\Override]
 	protected function run($argument): void {
 		$this->dashboard->backfillCountries();
+		$this->changes->checkAppPasswords();
 
 		if (!$this->notifications->triggerEnabled(NotificationService::TYPE_ATTACK) || $this->notifications->recipients() === []) {
 			return;

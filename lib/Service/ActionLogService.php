@@ -36,6 +36,13 @@ class ActionLogService {
 	public const ACTION_COUNTRY_RULES = 'country_rules';
 	public const ACTION_BLOCKING_ON = 'blocking_on';
 	public const ACTION_BLOCKING_OFF = 'blocking_off';
+	public const ACTION_AUTO_BLOCK = 'auto_block';
+	public const ACTION_ADMIN_DENIED = 'admin_denied';
+	public const ACTION_PROTECTION = 'protection_settings';
+	public const ACTION_END_SESSION = 'end_session';
+	public const ACTION_END_SESSIONS = 'end_all_sessions';
+	public const ACTION_SHARE_EXPIRY = 'share_expiry';
+	public const ACTION_SHARE_DELETE = 'share_delete';
 
 	public function __construct(
 		private IDBConnection $db,

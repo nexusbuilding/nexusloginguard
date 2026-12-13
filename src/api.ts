@@ -204,10 +204,55 @@ export interface NotifyConfig {
 	groups: string[]
 	bell: boolean
 	mail: boolean
-	triggers: { adminCountry: boolean, attack: boolean, policyLock: boolean }
+	triggers: { adminCountry: boolean, attack: boolean, policyLock: boolean, critical: boolean, travel: boolean }
 	thresholds: { sprayNames: number, targetIps: number, spikeMin: number }
 	recipientCount?: number
 }
+
+export interface ProtectionConfig {
+	autoBlock: boolean
+	autoBlockAttempts: number
+	autoBlockSpray: boolean
+	autoBlockDays: number
+	honeypot: boolean
+	honeypotNames: string[]
+	adminRestrict: boolean
+	adminNetworks: string[]
+	adminCountries: string[]
+}
+
+export interface ProtectionState {
+	config: ProtectionConfig
+	defaultHoneypot: string[]
+	currentIp: string
+	currentCountry: string | null
+	geo: { enabled: boolean, rows: number, updatedAt: number, error: string }
+}
+
+export interface SessionRow {
+	id: number
+	uid: string
+	displayName: string
+	isAdmin: boolean
+	name: string
+	type: 'session' | 'app_password'
+	remember: boolean
+	lastActivity: number
+}
+
+export interface LinkRow {
+	id: number
+	owner: string
+	ownerName: string
+	path: string
+	itemType: string
+	created: number
+	expiration: string | null
+	canEdit: boolean
+	label: string
+}
+
+export interface BulkResult { done: number, failed: { id: number, error: string }[] }
 
 const url = (path: string) => generateUrl('/apps/nexusloginguard' + path)
 
@@ -290,6 +335,30 @@ export const api = {
 	},
 	async testNotification(): Promise<{ recipients: number, bell: boolean, mail: { sent: number, failed: number, noAddress: number } | null }> {
 		return (await axios.post(url('/settings/notifications/test'))).data
+	},
+	async protection(): Promise<ProtectionState> {
+		return (await axios.get(url('/api/protection'))).data
+	},
+	async saveProtection(config: ProtectionConfig): Promise<ProtectionState> {
+		return (await axios.put(url('/api/protection'), config)).data
+	},
+	async sessions(search: string, admins: boolean): Promise<{ sessions: SessionRow[], truncated: boolean }> {
+		return (await axios.get(url('/api/sessions'), { params: { search, admins: admins ? 1 : 0 } })).data
+	},
+	async endSession(id: number): Promise<void> {
+		await axios.delete(url(`/api/sessions/${id}`))
+	},
+	async endUserSessions(uid: string): Promise<void> {
+		await axios.post(url('/api/sessions/end-user'), { uid })
+	},
+	async shares(noExpiry: boolean): Promise<{ links: LinkRow[], truncated: boolean }> {
+		return (await axios.get(url('/api/shares'), { params: { noExpiry: noExpiry ? 1 : 0 } })).data
+	},
+	async expireShares(ids: number[], days: number): Promise<BulkResult> {
+		return (await axios.post(url('/api/shares/expire'), { ids, days })).data
+	},
+	async deleteShares(ids: number[]): Promise<BulkResult> {
+		return (await axios.post(url('/api/shares/delete'), { ids })).data
 	},
 	async saveSettings(settings: { groups: string[], managersCanEnable: boolean, retentionDays: number }) {
 		return (await axios.put(url('/settings'), settings)).data

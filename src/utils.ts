@@ -105,6 +105,13 @@ export function actionLabel(action: string): string {
 	case 'country_rules': return t(APP_ID, 'Country rules changed')
 	case 'blocking_on': return t(APP_ID, 'Blocking switched on')
 	case 'blocking_off': return t(APP_ID, 'Blocking switched off')
+	case 'auto_block': return t(APP_ID, 'IP address blocked automatically')
+	case 'admin_denied': return t(APP_ID, 'Admin login rejected (network not allowed)')
+	case 'protection_settings': return t(APP_ID, 'Protection settings changed')
+	case 'end_session': return t(APP_ID, 'Session ended')
+	case 'end_all_sessions': return t(APP_ID, 'All sessions ended')
+	case 'share_expiry': return t(APP_ID, 'Expiration date set for public links')
+	case 'share_delete': return t(APP_ID, 'Public links deleted')
 	default: return action
 	}
 }

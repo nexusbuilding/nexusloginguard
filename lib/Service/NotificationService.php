@@ -32,7 +32,7 @@ use Psr\Log\LoggerInterface;
  * produces one alert instead of hundreds.
  *
  * @psalm-type AlertParams = array<string, string|int|float>
- * @psalm-type NotifyConfig = array{users: list<string>, groups: list<string>, bell: bool, mail: bool, triggers: array{adminCountry: bool, attack: bool, policyLock: bool}, thresholds: array{sprayNames: int, targetIps: int, spikeMin: int}}
+ * @psalm-type NotifyConfig = array{users: list<string>, groups: list<string>, bell: bool, mail: bool, triggers: array{adminCountry: bool, attack: bool, policyLock: bool, critical: bool, travel: bool}, thresholds: array{sprayNames: int, targetIps: int, spikeMin: int}}
  * @psalm-api
  */
 class NotificationService {
@@ -40,6 +40,15 @@ class NotificationService {
 	public const TYPE_ATTACK = 'attack';
 	public const TYPE_ACCOUNT_LOCKED = 'account_locked';
 	public const TYPE_TEST = 'test';
+	public const TYPE_AUTO_BLOCK = 'auto_block';
+	public const TYPE_ADMIN_DENIED = 'admin_denied';
+	public const TYPE_CRITICAL = 'critical';
+	public const TYPE_TRAVEL = 'impossible_travel';
+
+	public const CRITICAL_ADMIN_ADDED = 'admin_added';
+	public const CRITICAL_2FA_OFF = 'twofactor_off';
+	public const CRITICAL_APP_ENABLED = 'app_enabled';
+	public const CRITICAL_APP_PASSWORD = 'app_password';
 
 	public const KIND_SPRAY = 'spray';
 	public const KIND_TARGET = 'target';
@@ -52,6 +61,8 @@ class NotificationService {
 	private const KEY_T_COUNTRY = 'notify_admin_country';
 	private const KEY_T_ATTACK = 'notify_attack';
 	private const KEY_T_POLICY = 'notify_policy_lock';
+	private const KEY_T_CRITICAL = 'notify_critical';
+	private const KEY_T_TRAVEL = 'notify_travel';
 	private const KEY_SPRAY = 'attack_spray_names';
 	private const KEY_TARGET = 'attack_target_ips';
 	private const KEY_SPIKE = 'attack_spike_min';
@@ -96,6 +107,8 @@ class NotificationService {
 				'adminCountry' => $this->appConfig->getValueBool($id, self::KEY_T_COUNTRY, true),
 				'attack' => $this->appConfig->getValueBool($id, self::KEY_T_ATTACK, true),
 				'policyLock' => $this->appConfig->getValueBool($id, self::KEY_T_POLICY, true),
+				'critical' => $this->appConfig->getValueBool($id, self::KEY_T_CRITICAL, true),
+				'travel' => $this->appConfig->getValueBool($id, self::KEY_T_TRAVEL, true),
 			],
 			'thresholds' => $this->thresholds(),
 		];
@@ -114,7 +127,7 @@ class NotificationService {
 	/**
 	 * @param list<string> $users
 	 * @param list<string> $groups
-	 * @param array<array-key, mixed> $triggers adminCountry, attack, policyLock (request data)
+	 * @param array<array-key, mixed> $triggers adminCountry, attack, policyLock, critical, travel (request data)
 	 * @param array<array-key, mixed> $thresholds sprayNames, targetIps, spikeMin (request data)
 	 */
 	public function saveConfig(array $users, array $groups, bool $bell, bool $mail, array $triggers, array $thresholds): void {
@@ -128,6 +141,8 @@ class NotificationService {
 		$this->appConfig->setValueBool($id, self::KEY_T_COUNTRY, self::flag($triggers, 'adminCountry'));
 		$this->appConfig->setValueBool($id, self::KEY_T_ATTACK, self::flag($triggers, 'attack'));
 		$this->appConfig->setValueBool($id, self::KEY_T_POLICY, self::flag($triggers, 'policyLock'));
+		$this->appConfig->setValueBool($id, self::KEY_T_CRITICAL, self::flag($triggers, 'critical'));
+		$this->appConfig->setValueBool($id, self::KEY_T_TRAVEL, self::flag($triggers, 'travel'));
 		$this->appConfig->setValueInt($id, self::KEY_SPRAY, max(2, min(1000, self::number($thresholds, 'sprayNames', self::DEFAULT_SPRAY))));
 		$this->appConfig->setValueInt($id, self::KEY_TARGET, max(2, min(1000, self::number($thresholds, 'targetIps', self::DEFAULT_TARGET))));
 		$this->appConfig->setValueInt($id, self::KEY_SPIKE, max(5, min(100000, self::number($thresholds, 'spikeMin', self::DEFAULT_SPIKE))));
@@ -170,6 +185,9 @@ class NotificationService {
 			self::TYPE_ADMIN_COUNTRY => $t['adminCountry'],
 			self::TYPE_ATTACK => $t['attack'],
 			self::TYPE_ACCOUNT_LOCKED => $t['policyLock'],
+			self::TYPE_AUTO_BLOCK => $t['attack'],
+			self::TYPE_ADMIN_DENIED, self::TYPE_CRITICAL => $t['critical'],
+			self::TYPE_TRAVEL => $t['travel'],
 			default => true,
 		};
 	}
@@ -411,6 +429,67 @@ class NotificationService {
 						$l->t('Last IP address') => $ip,
 						$l->t('Country') => $ip !== '' ? $country : '',
 					], static fn (string $v): bool => $v !== ''),
+				];
+			case self::TYPE_AUTO_BLOCK:
+				$kind = self::p($params, 'kind');
+				$detail = self::p($params, 'detail');
+				$days = (int)self::p($params, 'days');
+				$why = match ($kind) {
+					'honeypot' => $l->t('It tried the trap login name "%s".', [$detail]),
+					'spray' => $l->t('It tried %s different login names within one hour.', [$detail]),
+					default => $l->t('It caused %s failed logins within one hour.', [$detail]),
+				};
+				return [
+					'subject' => $l->t('%s was blocked automatically', [$ip]),
+					'message' => $why . ' ' . ($days > 0
+						? $l->n('The block expires after %n day.', 'The block expires after %n days.', $days)
+						: $l->t('The block is permanent.')),
+					'details' => [
+						$l->t('IP address') => $ip,
+						$l->t('Country') => $country,
+					],
+				];
+			case self::TYPE_ADMIN_DENIED:
+				$uid = self::p($params, 'uid');
+				return [
+					'subject' => $l->t('Admin login from a network that is not allowed'),
+					'message' => $l->t('The login of administrator %1$s from %2$s was rejected because administrators may only sign in from allowed networks. If this was not you, change the password immediately.', [$uid, $ip]),
+					'details' => [
+						$l->t('Account') => $uid,
+						$l->t('IP address') => $ip,
+						$l->t('Country') => $country,
+					],
+				];
+			case self::TYPE_CRITICAL:
+				$kind = self::p($params, 'kind');
+				$uid = self::p($params, 'uid');
+				$actor = self::p($params, 'actor');
+				$by = $actor !== '' ? ' ' . $l->t('Changed by: %s', [$actor]) : '';
+				[$subject, $message] = match ($kind) {
+					self::CRITICAL_ADMIN_ADDED => [$l->t('New administrator: %s', [$uid]), $l->t('%s was added to the admin group.', [$uid])],
+					self::CRITICAL_2FA_OFF => [$l->t('Two-factor authentication disabled for %s', [$uid]), $l->t('The administrator %1$s no longer uses "%2$s" as second factor.', [$uid, self::p($params, 'provider')])],
+					self::CRITICAL_APP_ENABLED => [$l->t('App enabled: %s', [self::p($params, 'app')]), $l->t('The app "%s" was installed or enabled.', [self::p($params, 'app')])],
+					self::CRITICAL_APP_PASSWORD => [$l->t('New app password for administrator %s', [$uid]), $l->t('An app password "%2$s" was created for the administrator %1$s. App passwords bypass two-factor authentication.', [$uid, self::p($params, 'name')])],
+					default => throw new \InvalidArgumentException('Unknown critical change ' . $kind),
+				};
+				return [
+					'subject' => $subject,
+					'message' => $message . $by . ' ' . $l->t('If this change was not planned, check the account immediately.'),
+					'details' => [],
+				];
+			case self::TYPE_TRAVEL:
+				$uid = self::p($params, 'uid');
+				$from = self::countryLabel(self::p($params, 'fromCountry'), $lang);
+				return [
+					'subject' => $l->t('Impossible travel: %s', [$uid]),
+					'message' => $l->t('%1$s signed in from %2$s and %3$s within %4$s minutes (%5$s km apart). The password may be known to someone else.', [
+						$uid, $from, $country, self::p($params, 'minutes'), self::p($params, 'km'),
+					]),
+					'details' => [
+						$l->t('Account') => $uid,
+						$l->t('Previous login') => self::p($params, 'fromIp') . ' – ' . $from,
+						$l->t('New login') => $ip . ' – ' . $country,
+					],
 				];
 			case self::TYPE_TEST:
 				return [

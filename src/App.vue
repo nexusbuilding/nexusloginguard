@@ -14,15 +14,21 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { computed, onMounted, ref, watch } from 'vue'
 import IconAccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import IconChartBar from 'vue-material-design-icons/ChartBar.vue'
+import IconDevices from 'vue-material-design-icons/Devices.vue'
 import IconEarth from 'vue-material-design-icons/Earth.vue'
 import IconHistory from 'vue-material-design-icons/History.vue'
 import IconIpNetwork from 'vue-material-design-icons/IpNetwork.vue'
+import IconLink from 'vue-material-design-icons/LinkVariant.vue'
+import IconShieldLock from 'vue-material-design-icons/ShieldLockOutline.vue'
 import IconShieldOff from 'vue-material-design-icons/ShieldOffOutline.vue'
 import AccountSidebar from './components/AccountSidebar.vue'
 import BlockIpDialog from './components/BlockIpDialog.vue'
 import AccountsView from './views/AccountsView.vue'
 import AuditView from './views/AuditView.vue'
 import BlockingView from './views/BlockingView.vue'
+import ProtectionView from './views/ProtectionView.vue'
+import SessionsView from './views/SessionsView.vue'
+import SharesView from './views/SharesView.vue'
 import DashboardView from './views/DashboardView.vue'
 import IpView from './views/IpView.vue'
 import StatsView from './views/StatsView.vue'
@@ -30,16 +36,24 @@ import { type Account, api, type Meta } from './api.ts'
 import { APP_ID } from './utils.ts'
 import '@nextcloud/dialogs/style.css'
 
-type View = 'dashboard' | 'accounts' | 'stats' | 'ip' | 'blocking' | 'audit'
-const VIEWS: View[] = ['dashboard', 'accounts', 'stats', 'ip', 'blocking', 'audit']
+type View = 'dashboard' | 'accounts' | 'stats' | 'ip' | 'blocking' | 'protection' | 'sessions' | 'shares' | 'audit'
+const VIEWS: View[] = ['dashboard', 'accounts', 'stats', 'ip', 'blocking', 'protection', 'sessions', 'shares', 'audit']
+const ADMIN_VIEWS: View[] = ['protection', 'sessions', 'shares']
 
 const config = loadState<{ isAdmin: boolean, canEnable: boolean }>(APP_ID, 'config', { isAdmin: false, canEnable: false })
 
 // Deep links like …/apps/nexusloginguard/#dashboard (used by notifications)
 const initialView = window.location.hash.replace('#', '') as View
-const view = ref<View>(VIEWS.includes(initialView) ? initialView : 'dashboard')
+const view = ref<View>(VIEWS.includes(initialView) && (config.isAdmin || !ADMIN_VIEWS.includes(initialView)) ? initialView : 'dashboard')
 watch(view, (v) => {
 	window.history.replaceState(null, '', `#${v}`)
+})
+// Follow links to other views while the app is open (e.g. from the security check)
+window.addEventListener('hashchange', () => {
+	const next = window.location.hash.replace('#', '') as View
+	if (VIEWS.includes(next) && (config.isAdmin || !ADMIN_VIEWS.includes(next))) {
+		view.value = next
+	}
 })
 const meta = ref<Meta | null>(null)
 const blockedCount = ref(0)
@@ -98,6 +112,23 @@ function checkIp(ip: string) {
 						<IconShieldOff :size="20" />
 					</template>
 				</NcAppNavigationItem>
+				<template v-if="config.isAdmin">
+					<NcAppNavigationItem :name="t(APP_ID, 'Protection')" :active="view === 'protection'" @click="view = 'protection'">
+						<template #icon>
+							<IconShieldLock :size="20" />
+						</template>
+					</NcAppNavigationItem>
+					<NcAppNavigationItem :name="t(APP_ID, 'Sessions')" :active="view === 'sessions'" @click="view = 'sessions'">
+						<template #icon>
+							<IconDevices :size="20" />
+						</template>
+					</NcAppNavigationItem>
+					<NcAppNavigationItem :name="t(APP_ID, 'Public links')" :active="view === 'shares'" @click="view = 'shares'">
+						<template #icon>
+							<IconLink :size="20" />
+						</template>
+					</NcAppNavigationItem>
+				</template>
 				<NcAppNavigationItem :name="t(APP_ID, 'Audit log')" :active="view === 'audit'" @click="view = 'audit'">
 					<template #icon>
 						<IconHistory :size="20" />
@@ -149,6 +180,9 @@ function checkIp(ip: string) {
 				<StatsView v-else-if="view === 'stats'" @check-ip="checkIp" />
 				<IpView v-else-if="view === 'ip'" :initial-ip="ipToCheck" />
 				<BlockingView v-else-if="view === 'blocking'" />
+				<ProtectionView v-else-if="view === 'protection'" />
+				<SessionsView v-else-if="view === 'sessions'" />
+				<SharesView v-else-if="view === 'shares'" />
 				<AuditView v-else-if="view === 'audit'" />
 			</div>
 		</NcAppContent>

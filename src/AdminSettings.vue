@@ -43,7 +43,7 @@ const notifyInitial = loadState<NotifyConfig & { userNames: UserOption[], groupN
 	groups: [],
 	bell: true,
 	mail: false,
-	triggers: { adminCountry: true, attack: true, policyLock: true },
+	triggers: { adminCountry: true, attack: true, policyLock: true, critical: true, travel: true },
 	thresholds: { sprayNames: 5, targetIps: 5, spikeMin: 30 },
 	userNames: [],
 	groupNames: [],
@@ -247,6 +247,12 @@ async function save() {
 				</NcCheckboxRadioSwitch>
 				<NcCheckboxRadioSwitch v-model="triggers.policyLock">
 					{{ t(APP_ID, 'the password policy locks an account after too many failed logins') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch v-model="triggers.critical">
+					{{ t(APP_ID, 'critical changes happen (new administrator, admin disables two-factor authentication, app enabled, new app password of an admin, admin login from a network that is not allowed)') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch v-model="triggers.travel">
+					{{ t(APP_ID, 'an account signs in from two countries that are too far apart for the time in between (impossible travel)') }}
 				</NcCheckboxRadioSwitch>
 				<NcNoteCard v-if="triggers.adminCountry" type="info" class="lg-settings__note">
 					{{ t(APP_ID, 'The first login of each administrator after the update is learned as known country. Country data is downloaded automatically when saving.') }}

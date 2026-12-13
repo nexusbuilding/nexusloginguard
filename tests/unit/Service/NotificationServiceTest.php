@@ -121,6 +121,7 @@ class NotificationServiceTest extends TestCase {
 	public function testRenderAllTypes(): void {
 		$l = $this->createMock(IL10N::class);
 		$l->method('t')->willReturnCallback(fn (string $text, array $p = []): string => vsprintf($text, $p));
+		$l->method('n')->willReturnCallback(fn (string $s, string $pl, int $c): string => str_replace('%n', (string)$c, $c === 1 ? $s : $pl));
 		$cases = [
 			[NotificationService::TYPE_ADMIN_COUNTRY, ['uid' => 'admin', 'ip' => '203.0.113.5', 'country' => 'US'], 'admin'],
 			[NotificationService::TYPE_ATTACK, ['kind' => 'spray', 'ip' => '203.0.113.5', 'country' => 'CN', 'names' => 12, 'attempts' => 40], '12 different login names'],
@@ -128,6 +129,14 @@ class NotificationServiceTest extends TestCase {
 			[NotificationService::TYPE_ATTACK, ['kind' => 'spike', 'attempts' => 300, 'average' => '4.5'], '300 failed logins'],
 			[NotificationService::TYPE_ACCOUNT_LOCKED, ['uid' => 'bob', 'attempts' => 5, 'ip' => '', 'country' => ''], 'after 5 failed'],
 			[NotificationService::TYPE_TEST, [], 'Security alerts'],
+			[NotificationService::TYPE_AUTO_BLOCK, ['ip' => '203.0.113.5', 'country' => 'CN', 'kind' => 'honeypot', 'detail' => 'root', 'days' => 7], 'trap login name "root"'],
+			[NotificationService::TYPE_AUTO_BLOCK, ['ip' => '203.0.113.5', 'country' => 'CN', 'kind' => 'attempts', 'detail' => '25', 'days' => 0], 'permanent'],
+			[NotificationService::TYPE_ADMIN_DENIED, ['uid' => 'admin', 'ip' => '3.5.140.2', 'country' => 'US'], 'allowed networks'],
+			[NotificationService::TYPE_CRITICAL, ['kind' => 'admin_added', 'uid' => 'bob', 'actor' => 'admin'], 'admin group'],
+			[NotificationService::TYPE_CRITICAL, ['kind' => 'twofactor_off', 'uid' => 'admin', 'provider' => 'TOTP', 'actor' => 'admin'], 'TOTP'],
+			[NotificationService::TYPE_CRITICAL, ['kind' => 'app_enabled', 'app' => 'files_external', 'actor' => ''], 'files_external'],
+			[NotificationService::TYPE_CRITICAL, ['kind' => 'app_password', 'uid' => 'admin', 'name' => 'curl', 'actor' => ''], 'bypass two-factor'],
+			[NotificationService::TYPE_TRAVEL, ['uid' => 'bob', 'ip' => '3.5.140.2', 'country' => 'US', 'fromIp' => '85.214.1.1', 'fromCountry' => 'DE', 'km' => 7000, 'minutes' => 30], '7000 km'],
 		];
 		foreach ($cases as [$type, $params, $needle]) {
 			$text = $this->service->render($type, $params, $l, 'en');

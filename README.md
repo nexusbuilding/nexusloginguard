@@ -51,6 +51,22 @@ occ nexusloginguard:unblock 203.0.113.17
 occ config:app:set nexusloginguard blocking_enabled --value=false --type=boolean
 ```
 
+## Active protection (1.3)
+
+All of it is off by default and configured on the *Protection* page (administrators only).
+
+- **Automatic blocking**: an address is blocked for 1/7/30 days or permanently after X failed logins per hour or password spraying. Internal addresses, exceptions and addresses an administrator signed in from in the last 7 days are never blocked automatically.
+- **Trap login names**: names like `admin` or `root` that do not exist as accounts block the address at the first attempt.
+- **Administrator access** only from allowed networks / countries. Internal addresses are always allowed; saving is refused if it would lock you out.
+
+Emergency switches:
+
+```bash
+occ config:app:set nexusloginguard admin_restrict --value=false --type=boolean
+occ config:app:set nexusloginguard auto_block --value=false --type=boolean
+occ config:app:set nexusloginguard honeypot --value=false --type=boolean
+```
+
 ## Security dashboard and alerts
 
 - The map is rendered locally from [Natural Earth](https://www.naturalearthdata.com/) data (public domain, via `world-atlas`) – no map tiles, no external requests.

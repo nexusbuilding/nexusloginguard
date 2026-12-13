@@ -9,19 +9,24 @@ declare(strict_types=1);
 
 namespace OCA\NexusLoginGuard\AppInfo;
 
+use OCA\NexusLoginGuard\Listener\CriticalChangeListener;
 use OCA\NexusLoginGuard\Listener\LoginFailedListener;
 use OCA\NexusLoginGuard\Listener\LoginSucceededListener;
 use OCA\NexusLoginGuard\Listener\TwoFactorFailedListener;
 use OCA\NexusLoginGuard\Listener\UserChangedListener;
 use OCA\NexusLoginGuard\Notification\Notifier;
 use OCA\NexusLoginGuard\Service\AccessService;
+use OCA\NexusLoginGuard\Service\AdminAccessGuard;
 use OCA\NexusLoginGuard\Service\BlockGuard;
+use OCP\App\Events\AppEnableEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\Authentication\Events\AnyLoginFailedEvent;
 use OCP\Authentication\TwoFactorAuth\TwoFactorProviderChallengeFailed;
+use OCP\Authentication\TwoFactorAuth\TwoFactorProviderForUserUnregistered;
+use OCP\Group\Events\UserAddedEvent;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
@@ -43,6 +48,9 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(TwoFactorProviderChallengeFailed::class, TwoFactorFailedListener::class);
 		$context->registerEventListener(UserChangedEvent::class, UserChangedListener::class);
 		$context->registerEventListener(PostLoginEvent::class, LoginSucceededListener::class);
+		$context->registerEventListener(UserAddedEvent::class, CriticalChangeListener::class);
+		$context->registerEventListener(TwoFactorProviderForUserUnregistered::class, CriticalChangeListener::class);
+		$context->registerEventListener(AppEnableEvent::class, CriticalChangeListener::class);
 		$context->registerNotifierService(Notifier::class);
 
 		// Permanent IP / country blocks must apply to every web request – web UI,
@@ -61,6 +69,13 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function boot(IBootContext $context): void {
+		// Existing admin sessions from networks that are not allowed (no-op unless enabled)
+		if (PHP_SAPI !== 'cli') {
+			$context->injectFn(static function (AdminAccessGuard $guard): void {
+				$guard->enforceSession();
+			});
+		}
+
 		// The navigation entry is only shown to admins and members of the
 		// delegated groups, so it cannot be declared statically in info.xml.
 		$context->injectFn(function (

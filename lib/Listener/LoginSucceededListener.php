@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\NexusLoginGuard\Listener;
 
+use OCA\NexusLoginGuard\Service\AdminAccessGuard;
 use OCA\NexusLoginGuard\Service\LoginService;
 use OCA\NexusLoginGuard\Service\NotificationService;
+use OCA\NexusLoginGuard\Service\TravelService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\IRequest;
@@ -27,6 +29,8 @@ class LoginSucceededListener implements IEventListener {
 	public function __construct(
 		private LoginService $logins,
 		private NotificationService $notifications,
+		private AdminAccessGuard $adminGuard,
+		private TravelService $travel,
 		private IRequest $request,
 		private LoggerInterface $logger,
 	) {
@@ -39,8 +43,12 @@ class LoginSucceededListener implements IEventListener {
 		if (PHP_SAPI === 'cli') {
 			return;
 		}
+		// Rejects the login (403 + exit) for admins outside the allowed networks
+		$this->adminGuard->enforce($event->getUser());
+
 		try {
 			$ip = $this->request->getRemoteAddress();
+			$this->travel->onLogin($event->getUser(), $ip);
 			$result = $this->logins->record($event->getUser(), $ip, $this->request->getHeader('User-Agent'));
 			if ($result !== null && $result['newCountry']) {
 				$uid = $event->getUser()->getUID();

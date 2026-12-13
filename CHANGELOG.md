@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 1.3.0 – 2026-12-13
+
+### Added
+- Protection page (admins): automatic temporary blocks after too many failed logins or password spraying, trap login names (honeypot) that block an address at the first attempt, administrator access only from allowed networks or countries (self-lockout check, occ emergency switch)
+- Alerts for critical changes: new administrator, administrator disables two-factor authentication, app enabled, new app password of an administrator, admin login from a network that is not allowed
+- Impossible travel alert: the same account signs in from two countries too far apart for the time in between
+- Sessions page (admins): all browser sessions and app passwords of all accounts, end single sessions or sign an account out everywhere
+- Public links page (admins): links without password (and expiration date), set an expiration date or delete them in bulk
+- Security check: suspicious login app, automatic blocking and administrator access
+- Views can be opened by link (e.g. #sessions)
+
 ## 1.2.0 – 2026-12-11
 
 ### Added
